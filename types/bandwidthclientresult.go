@@ -29,7 +29,6 @@ type RawBandwidthClientResult struct {
 	TTLB             time.Duration
 	ServerTiming     time.Duration
 	PayloadSizeBytes int64
-	LoggingToken     string
 }
 
 /** These are parameters for running an individual speed test run */

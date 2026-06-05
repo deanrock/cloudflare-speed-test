@@ -70,11 +70,6 @@ func (client *bandwidthTestClient) RunTest(ctx context.Context, url string, test
 		return nil, err
 	}
 
-	loggingToken := string(body)
-	if testType == types.Download {
-		loggingToken = strings.Split(string(body), "___")[1] /// logging token is found at the end of a download request
-	}
-
 	payloadSize := int64(len(body))
 	if testType == types.Upload {
 		payloadSize = payloadLength
@@ -86,7 +81,6 @@ func (client *bandwidthTestClient) RunTest(ctx context.Context, url string, test
 		TTFB:             ttfb,
 		TTLB:             ttlb,
 		PayloadSizeBytes: payloadSize, // depends on test type
-		LoggingToken:     loggingToken,
 	}
 
 	return rawResults, nil
@@ -105,7 +99,7 @@ func (runner *bandwidthTestClient) createRequestBody(testType types.BandwidthTes
 func (runner *bandwidthTestClient) getServerTiming(headers *http.Header) time.Duration {
 	var rawTiming = headers.Get("server-timing")
 
-	regex, _ := regexp.Compile("dur=([0-9.]+)")
+	regex, _ := regexp.Compile("rtt=([0-9.]+)")
 	var matches = regex.FindAllStringSubmatch(rawTiming, 2)
 
 	i, _ := strconv.ParseFloat(matches[0][1], 32)
