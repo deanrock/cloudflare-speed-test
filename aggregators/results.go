@@ -38,12 +38,7 @@ func (engine *resultsAggregator) Listen(rawResultsChan chan *types.RawBandwidthC
 }
 
 func (engine resultsAggregator) calculateMetrics(testType types.BandwidthTestType, serverTiming time.Duration, ttfb time.Duration, ttlb time.Duration, responseSizeBytes int64) types.BandwidthClientResult {
-	ping := (ttfb - serverTiming).Seconds()
-	if ping <= 0 {
-		ping = (time.Millisecond * 1).Seconds()
-	}
-
-	transferDuration := ping + ttlb.Seconds()
+	transferDuration := float64(serverTiming) + ttlb.Seconds()
 	responseSizeMegabits := float64(responseSizeBytes) / 125000
 
 	speedMbps := responseSizeMegabits / transferDuration
@@ -52,7 +47,7 @@ func (engine resultsAggregator) calculateMetrics(testType types.BandwidthTestTyp
 		ResultType:       testType,
 		PayloadSizeBytes: responseSizeBytes,
 		ServerTiming:     Round(serverTiming.Seconds()),
-		Ping:             Round(ping),
+		Ping:             Round(serverTiming.Seconds()),
 		TransferDuration: Round(transferDuration),
 		SpeedMbps:        Round(speedMbps),
 		Ttfb:             Round(ttfb.Seconds()),
