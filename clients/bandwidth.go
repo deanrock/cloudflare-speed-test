@@ -3,6 +3,7 @@ package clients
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -70,23 +71,22 @@ func (client *bandwidthTestClient) RunTest(ctx context.Context, url string, test
 		return nil, err
 	}
 
-	loggingToken := string(body)
-	if testType == types.Download {
-		loggingToken = strings.Split(string(body), "___")[1] /// logging token is found at the end of a download request
-	}
-
 	payloadSize := int64(len(body))
 	if testType == types.Upload {
 		payloadSize = payloadLength
 	}
 
+	timing, err := client.getServerTiming(&resp.Header)
+	if err != nil {
+		return nil, fmt.Errorf("getServerTiming failed with: %w", err)
+	}
+
 	rawResults := &types.RawBandwidthClientResult{ /// switch output based on test type
-		ServerTiming:     client.getServerTiming(&resp.Header),
+		ServerTiming:     timing,
 		ResultType:       testType,
 		TTFB:             ttfb,
 		TTLB:             ttlb,
 		PayloadSizeBytes: payloadSize, // depends on test type
-		LoggingToken:     loggingToken,
 	}
 
 	return rawResults, nil
@@ -102,12 +102,20 @@ func (runner *bandwidthTestClient) createRequestBody(testType types.BandwidthTes
 }
 
 // Extract server time from response headers
-func (runner *bandwidthTestClient) getServerTiming(headers *http.Header) time.Duration {
+func (runner *bandwidthTestClient) getServerTiming(headers *http.Header) (time.Duration, error) {
 	var rawTiming = headers.Get("server-timing")
 
-	regex, _ := regexp.Compile("dur=([0-9.]+)")
+	regex, _ := regexp.Compile("rtt=([0-9.]+)")
 	var matches = regex.FindAllStringSubmatch(rawTiming, 2)
 
-	i, _ := strconv.ParseFloat(matches[0][1], 32)
-	return time.Duration(math.Round(i)) * time.Millisecond
+	if len(matches) < 1 || len(matches[0]) < 2 {
+		return 0, fmt.Errorf("couldn't parse rtt '%s'", rawTiming)
+	}
+	rtt := matches[0][1]
+
+	i, err := strconv.ParseFloat(rtt, 32)
+	if err != nil {
+		return 0, fmt.Errorf("failed to parse rtt '%s': %w", rtt, err)
+	}
+	return time.Duration(math.Round(i)) * time.Microsecond, nil
 }
